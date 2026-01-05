@@ -1,0 +1,61 @@
+project_id = "brudehyljuveopcugwxm"
+
+# Public endpoint - no JWT required
+[functions.verify-site-password]
+verify_jwt = false
+
+# User-facing endpoints - JWT required
+[functions.upload-clip]
+verify_jwt = true
+
+[functions.analyze-clips]
+verify_jwt = true
+
+# generate-plans uses manual auth - supports both user JWT and internal service token
+# Must be verify_jwt = false to allow internal token calls from reaper/auto-process
+[functions.generate-plans]
+verify_jwt = false
+
+# generate-plans-trigger - event-driven Stage 2 trigger from video-analyzer
+# Uses INTERNAL_SERVICE_TOKEN for auth (same pattern as reaper)
+[functions.generate-plans-trigger]
+verify_jwt = false
+
+# render-video uses manual auth - supports both user JWT and internal service token
+# Must be verify_jwt = false to allow internal token calls from auto-process
+[functions.render-video]
+verify_jwt = false
+
+[functions.check-render-status]
+verify_jwt = true
+
+[functions.subtitle-settings]
+verify_jwt = true
+
+# Internal service endpoints - no JWT (uses secret token auth)
+[functions.reaper]
+verify_jwt = false
+
+[functions.auto-process]
+verify_jwt = false
+
+# Queue processor - uses reaper secret for auth
+[functions.queue-processor]
+verify_jwt = false
+
+# Admin API - uses manual JWT validation for role-based access
+[functions.admin-api]
+verify_jwt = false
+
+# Public config - returns public-safe feature flags
+[functions.public-config]
+verify_jwt = false
+
+# Process logic set - requires JWT + super_admin role check in function
+[functions.process-logic-set]
+verify_jwt = true
+
+# Pipeline Events - event-driven orchestration (triggered by DB webhooks)
+# Uses INTERNAL_SERVICE_TOKEN for auth
+[functions.pipeline-events]
+verify_jwt = false

@@ -1,0 +1,48 @@
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  # Build the Docker image with BUILD_ID tag (works for both trigger and manual builds)
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--build-arg'
+      - 'GIT_SHA=${BUILD_ID}'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/video-analyzer/video-analyzer:${BUILD_ID}'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/video-analyzer/video-analyzer:latest'
+      - '.'
+    dir: 'cloud-run/video-analyzer'
+
+  # Push both tags to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'us-central1-docker.pkg.dev/viralnowapp/video-analyzer/video-analyzer'
+
+  # Deploy to Cloud Run with BUILD_ID tag (not latest)
+  # ENTERPRISE CONFIG: max-instances=50 (regional quota ceiling at 4 vCPU x 50 = 200 vCPU)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'video-analyzer'
+      - '--image=us-central1-docker.pkg.dev/viralnowapp/video-analyzer/video-analyzer:${BUILD_ID}'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--memory=8Gi'
+      - '--cpu=4'
+      - '--timeout=3600'
+      - '--concurrency=1'
+      - '--max-instances=50'
+      - '--min-instances=0'
+      - '--cpu-boost'
+      - '--no-cpu-throttling'
+      - '--execution-environment=gen2'
+      - '--no-allow-unauthenticated'
+
+images:
+  - 'us-central1-docker.pkg.dev/viralnowapp/video-analyzer/video-analyzer:${BUILD_ID}'

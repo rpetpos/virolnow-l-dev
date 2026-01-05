@@ -1,0 +1,52 @@
+steps:
+  # Build Docker image with cache busting and GIT_SHA
+  - name: 'gcr.io/cloud-builders/docker'
+    args: 
+      - 'build'
+      - '--no-cache'
+      - '--pull'
+      - '--build-arg'
+      - 'BUILD_DATE=$BUILD_ID'
+      - '--build-arg'
+      - 'GIT_SHA=$SHORT_SHA'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/video-compositor/video-compositor:$BUILD_ID'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/video-compositor/video-compositor:latest'
+      - '.'
+    dir: 'cloud-run/video-compositor'
+
+  # Push both tags to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', 'us-central1-docker.pkg.dev/viralnowapp/video-compositor/video-compositor']
+
+  # Deploy to Cloud Run with CRITICAL FLAGS to prevent CPU throttling
+  # PHASE 3: Infrastructure Improvements for subtitle rendering
+  # - cpu=4: Increased from 2 for better Playwright/Chrome performance
+  # - memory=8Gi: More headroom for batch HTML pre-generation
+  # - min-instances=1: Keep at least one warm instance (reduces cold start)
+  # - cpu-boost: Extra CPU during startup for faster cold starts
+  # - no-cpu-throttling: Prevent CPU throttling during render (CRITICAL)
+  # ENTERPRISE CONFIG: max-instances=25 (regional quota ceiling at 4 vCPU x 25 = 100 vCPU)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'video-compositor'
+      - '--image=us-central1-docker.pkg.dev/viralnowapp/video-compositor/video-compositor:$BUILD_ID'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--memory=8Gi'
+      - '--cpu=4'
+      - '--timeout=3600'
+      - '--concurrency=1'
+      - '--max-instances=25'
+      - '--min-instances=1'
+      - '--cpu-boost'
+      - '--no-cpu-throttling'
+      - '--execution-environment=gen2'
+      - '--no-allow-unauthenticated'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

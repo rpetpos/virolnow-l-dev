@@ -1,0 +1,44 @@
+steps:
+  # Build Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: 
+      - 'build'
+      - '--no-cache'
+      - '--pull'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/tasks-dispatcher/tasks-dispatcher:$BUILD_ID'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/viralnowapp/tasks-dispatcher/tasks-dispatcher:latest'
+      - '.'
+    dir: 'cloud-run/tasks-dispatcher'
+
+  # Push both tags to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', 'us-central1-docker.pkg.dev/viralnowapp/tasks-dispatcher/tasks-dispatcher']
+
+  # Deploy to Cloud Run
+  # CRITICAL FLAGS:
+  # - min-instances=0: $0 idle cost, scale to zero when not in use
+  # - allow-unauthenticated: Simpler auth via x-dispatcher-secret header
+  # - concurrency=80: High concurrency - just creates Cloud Tasks (fast)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'tasks-dispatcher'
+      - '--image=us-central1-docker.pkg.dev/viralnowapp/tasks-dispatcher/tasks-dispatcher:$BUILD_ID'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--memory=512Mi'
+      - '--cpu=1'
+      - '--timeout=60'
+      - '--concurrency=80'
+      - '--max-instances=5'
+      - '--min-instances=0'
+      - '--allow-unauthenticated'
+      - '--set-env-vars=GCP_PROJECT_ID=viralnowapp,CLOUD_TASKS_LOCATION=us-central1,TASKS_INVOKER_SA_EMAIL=cloud-tasks-compositor-invoker@viralnowapp.iam.gserviceaccount.com,QUEUE_NAME=renders-default,VIDEO_COMPOSITOR_URL=https://video-compositor-wjaxz6dsvq-uc.a.run.app'
+      # DISPATCHER_SECRET must be set via Cloud Run console or --set-secrets (not in cloudbuild.yaml for security)
+
+options:
+  logging: CLOUD_LOGGING_ONLY

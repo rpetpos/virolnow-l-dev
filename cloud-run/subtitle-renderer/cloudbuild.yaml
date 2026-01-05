@@ -1,0 +1,44 @@
+# Cloud Build config for subtitle-renderer service
+steps:
+  # Build the Docker image with BUILD_ID tag (works for both trigger and manual builds)
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--build-arg'
+      - 'GIT_SHA=${BUILD_ID}'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/${PROJECT_ID}/video-services/subtitle-renderer:${BUILD_ID}'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/${PROJECT_ID}/video-services/subtitle-renderer:latest'
+      - '.'
+    dir: 'cloud-run/subtitle-renderer'
+
+  # Push both tags to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'us-central1-docker.pkg.dev/${PROJECT_ID}/video-services/subtitle-renderer'
+
+  # Deploy to Cloud Run with BUILD_ID tag (not latest)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'subtitle-renderer'
+      - '--image=us-central1-docker.pkg.dev/${PROJECT_ID}/video-services/subtitle-renderer:${BUILD_ID}'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--memory=4Gi'
+      - '--cpu=2'
+      - '--timeout=3600s'
+      - '--concurrency=1'
+      - '--max-instances=10'
+      - '--set-secrets=GCP_SERVICE_ACCOUNT_JSON=GCP_SERVICE_ACCOUNT_JSON:latest,SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest'
+      - '--allow-unauthenticated'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: '1800s'
